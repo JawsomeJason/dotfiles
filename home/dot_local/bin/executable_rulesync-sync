@@ -2,8 +2,15 @@
 # Pull the newest skills from every rulesync source in ~/.aiglobal and regenerate them for each harness.
 # rulesync refuses a -c path outside the working directory, so this cds there. CLAUDE_CONFIG_DIR is unset so
 # Claude output lands in ~/.claude (Orca profiles symlink their skills folder to it).
+# The private sources need one gh account whatever account is active, so install gets that account's token
+# for this call only. git reads it through gh's credential helper, which prefers GH_TOKEN over the active login.
 set -e
 cd "$HOME/.aiglobal"
 unset CLAUDE_CONFIG_DIR
-rulesync install --update
+user=${RULESYNC_GH_USER:-JawsomeJason}
+token=$(gh auth token --user "$user" 2>/dev/null) || {
+  echo "rulesync-sync: gh has no login for $user, which reads the private sources. Run: gh auth login" >&2
+  exit 1
+}
+GH_TOKEN=$token GITHUB_TOKEN=$token rulesync install --update
 rulesync generate
