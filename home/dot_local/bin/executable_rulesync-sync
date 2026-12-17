@@ -6,9 +6,9 @@
 set -e
 cd "$HOME/.aiglobal"
 unset CLAUDE_CONFIG_DIR
-user=${RULESYNC_GH_USER:-JawsomeJason}
-token=$(gh auth token --user "$user" 2>/dev/null) || {
-  echo "rulesync-sync: gh has no login for $user, which reads the private sources. Run: gh auth login" >&2
+private_sources_gh_user=${RULESYNC_GH_USER:-JawsomeJason}
+token=$(gh auth token --user "$private_sources_gh_user" 2>/dev/null) || {
+  echo "rulesync-sync: gh has no login for $private_sources_gh_user, which reads the private sources. Run: gh auth login" >&2
   exit 1
 }
 GH_TOKEN=$token GITHUB_TOKEN=$token rulesync install --update
