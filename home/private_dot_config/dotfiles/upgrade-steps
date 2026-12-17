@@ -9,6 +9,7 @@ npm       npm       npm update -g
 pnpm      pnpm      pnpm update -g
 bun       bun       bun update -g
 skills    npx       npx -y skills update -g -y
+rulesync  rulesync  rulesync-sync
 gh-ext    gh        gh extension upgrade --all
 mise      mise      mise upgrade
 asdf      asdf      asdf plugin update --all

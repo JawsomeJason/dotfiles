@@ -1,0 +1,9 @@
+#!/bin/sh
+# Pull the newest skills from every rulesync source in ~/.aiglobal and regenerate them for each harness.
+# rulesync refuses a -c path outside the working directory, so this cds there. CLAUDE_CONFIG_DIR is unset so
+# Claude output lands in ~/.claude (Orca profiles symlink their skills folder to it).
+set -e
+cd "$HOME/.aiglobal"
+unset CLAUDE_CONFIG_DIR
+rulesync install --update
+rulesync generate
