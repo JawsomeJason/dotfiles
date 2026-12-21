@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Put back the images, fonts and sounds that rulesync damages when it installs skills.
+
+rulesync reads every fetched file as UTF-8 text, so each byte that is not valid UTF-8 becomes U+FFFD.
+This refetches the commits in rulesync.lock and rewrites a file only when the installed copy is
+exactly that damaged form of the source file. Delete this script and its line in rulesync-sync
+once `--check` reports 0 damaged files straight after a sync.
+
+Usage: rulesync-restore-binaries [--check]
+"""
+
+import io
+import json
+import subprocess
+import sys
+import tarfile
+import tempfile
+from functools import cache
+from pathlib import Path
+
+HOME = Path.home()
+LOCK = HOME / ".aiglobal/rulesync.lock"
+INSTALLED = [HOME / ".claude/skills", HOME / ".agents/skills"]
+
+
+def damaged_form(content):
+    return content.decode("utf-8", errors="replace").encode()
+
+
+def damaged_copies(source_files, skills_path, skills, roots):
+    """Yield (installed file, source content) for every damaged installed copy."""
+    prefix = Path(skills_path)
+    for path, content in source_files:
+        if not path.is_relative_to(prefix):
+            continue
+        relative = path.relative_to(prefix)
+        if relative.parts[0] not in skills:
+            continue
+        damaged = damaged_form(content)
+        if damaged == content:
+            continue
+        for root in roots:
+            target = root / relative
+            if (root / relative.parts[0]).is_symlink() or not target.is_file():
+                continue
+            if target.read_bytes() == damaged:
+                yield target, content
+
+
+@cache
+def fetch(repo, commit):
+    """Return every file at commit, as (path, bytes)."""
+    with tempfile.TemporaryDirectory() as folder:
+        git = ["git", "-C", folder]
+        subprocess.run(["git", "init", "-q", folder], check=True)
+        subprocess.run([*git, "fetch", "-q", "--depth", "1", f"https://github.com/{repo}.git", commit], check=True)
+        archive = subprocess.run([*git, "archive", "FETCH_HEAD"], check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        return [(Path(m.name), tar.extractfile(m).read()) for m in tar if m.isfile()]
+
+
+def main():
+    check_only = "--check" in sys.argv[1:]
+    count = 0
+    for key, source in json.loads(LOCK.read_text())["sources"].items():
+        if not source.get("skills"):
+            continue
+        skills_path = source.get("skillsPath") or "skills"
+        files = fetch(key.split("#")[0], source["resolvedRef"])
+        for target, content in damaged_copies(files, skills_path, source["skills"], INSTALLED):
+            count += 1
+            if not check_only:
+                target.write_bytes(content)
+    print(f"rulesync-restore-binaries: {count} damaged files {'found' if check_only else 'restored'}")
+
+
+if __name__ == "__main__":
+    main()
