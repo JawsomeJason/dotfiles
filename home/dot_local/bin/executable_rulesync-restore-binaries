@@ -4,7 +4,7 @@
 rulesync reads every fetched file as UTF-8 text, so each byte that is not valid UTF-8 becomes U+FFFD.
 This refetches the commits in rulesync.lock and rewrites a file only when the installed copy is
 exactly that damaged form of the source file. Delete this script and its line in rulesync-sync
-once `--check` reports 0 damaged files straight after a sync.
+once https://github.com/dyoshikawa/rulesync/issues/4398 is fixed in the installed version.
 
 Usage: rulesync-restore-binaries [--check]
 """
