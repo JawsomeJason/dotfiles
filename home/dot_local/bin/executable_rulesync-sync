@@ -13,3 +13,4 @@ token=$(gh auth token --user "$private_sources_gh_user" 2>/dev/null) || {
 }
 GH_TOKEN=$token GITHUB_TOKEN=$token rulesync install --update
 rulesync generate
+GH_TOKEN=$token rulesync-restore-binaries
