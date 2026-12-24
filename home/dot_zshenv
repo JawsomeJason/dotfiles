@@ -2,3 +2,6 @@
 if [[ -n $SSH_CONNECTION && ! -o interactive && :$PATH: != *:/opt/homebrew/bin:* ]]; then
   { source ~/.zprofile; source ~/.zshrc; } >/dev/null 2>&1
 fi
+
+# Machine-only settings that no repo tracks
+[[ -r ~/.zshenv.local ]] && source ~/.zshenv.local
