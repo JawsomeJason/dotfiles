@@ -108,6 +108,12 @@ check "plugins: user scope"    1 "claude plugin update one@m --scope user"    --
 [[ $out == *"plugin update two@m --scope project"* ]] || fail "home project plugin not updated: $out"
 without "another folder's plugin updated" "other@m"; without "builtin plugin updated" "core@builtin"
 
+mkdir -p $h/.claude/plugins/marketplaces/m/.claude-plugin
+print '{"plugins":[{"name":"one"},{"name":"broken"}]}' > $h/.claude/plugins/marketplaces/m/.claude-plugin/marketplace.json
+check "plugins: one its marketplace dropped" 1 "m no longer offers two" -- upgrade run plugins
+without "a dropped plugin updated" "plugin update two@m"
+[[ $out == *"plugin update one@m"* ]] || fail "an offered plugin not updated: $out"
+
 check "skill-picks, no checkout" 0 "skipped: no dotrulesync checkout" -- upgrade run skill-picks
 check "dotclaude, no checkout"   0 "skipped: no dotclaude checkout"   -- upgrade run dotclaude
 g() { git -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null "$@" }
@@ -119,6 +125,11 @@ clone code/agents/dotrulesync skill-picks/apply.mjs x
 clone code/dotclaude sync.sh $'#!/bin/sh\necho "synced $*"'
 check "skill-picks applies"      0 "skill-picks/apply.mjs" -- upgrade run skill-picks
 [[ $out == *"skill-picks/check.mjs"* ]] || fail "picks not checked: $out"
+stub $bin/node 'case $* in *check.mjs) exit 1 ;; esac'
+check "skill-picks: a failed check warns" 0 "shows the wrong skills" -- upgrade run skill-picks
+stub $bin/node 'case $* in *apply.mjs) exit 1 ;; esac'
+check "skill-picks: a failed apply fails" 1 "failed: skill-picks" -- upgrade run skill-picks
+rm $bin/node; link $bin/node
 check "dotclaude syncs"          0 "synced personal"       -- upgrade run dotclaude
 : > $h/code/dotclaude/dirty
 check "dotclaude, dirty checkout" 0 "is not clean on main" -- upgrade run dotclaude

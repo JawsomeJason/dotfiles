@@ -108,7 +108,7 @@ sdkman() { bash -c 'source ~/.sdkman/bin/sdkman-init.sh && sdk selfupdate && sdk
 
 # Without --scope, Claude updates only the most specific scope that has the plugin.
 claude_plugins() {
-  local installed=$HOME/.claude/plugins/installed_plugins.json scope names p rc=0
+  local installed=$HOME/.claude/plugins/installed_plugins.json scope names p market rc=0
   [[ -r $installed ]] || { print "skipped: no plugins installed"; return 0 }
   cd ~ || return
   for scope in user project; do
@@ -116,6 +116,11 @@ claude_plugins() {
       | select(any(.value[]; .scope == $s and ($s == "user" or .projectPath == $h)))
       | .key | select(test("@(builtin|synced)$") | not)' $installed) || return
     for p in ${(f)names}; do
+      market=$HOME/.claude/plugins/marketplaces/${p#*@}/.claude-plugin/marketplace.json
+      if [[ -r $market ]] && jq -e --arg n ${p%@*} 'all(.plugins[]; .name != $n)' $market >/dev/null; then
+        print "skipped: ${p#*@} no longer offers ${p%@*}; remove it with: claude plugin uninstall $p --scope $scope"
+        continue
+      fi
       claude plugin update $p --scope $scope || { print -ru2 "plugin $p ($scope scope) failed"; rc=1 }
     done
   done
@@ -136,7 +141,9 @@ skill_picks() {
   tmp=$(mktemp -d) || return
   {
     git -C $repo archive origin/main skill-picks | tar -x -C $tmp &&
-      node $tmp/skill-picks/apply.mjs && node $tmp/skill-picks/check.mjs
+      node $tmp/skill-picks/apply.mjs && {
+        node $tmp/skill-picks/check.mjs || print "warning: the picks were applied, but a folder above shows the wrong skills"
+      }
   } always { rm -rf -- $tmp }
 }
 
