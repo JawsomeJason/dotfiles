@@ -23,7 +23,7 @@ uv-self         uv@self                             unattended  uv self update
 uv-tools        uv                                  unattended  uv tool upgrade --all
 pipx            pipx                                unattended  pipx upgrade-all
 poetry          poetry@self                         unattended  poetry self update
-npm             npm                                 unattended  npm_globals
+npm             npm                                 attended    npm_globals
 pnpm            pnpm                                unattended  pnpm update -g
 bun-self        bun@self                            attended    bun upgrade
 bun             bun                                 unattended  bun update -g
