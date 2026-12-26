@@ -31,7 +31,7 @@ deno            deno@self                           attended    deno upgrade
 gem             gem@self                            attended    gem update
 composer-self   composer@self                       unattended  composer self-update
 composer        composer                            unattended  composer global update
-dotnet          dotnet                              unattended  dotnet tool update --global --all
+dotnet          dotnet                              unattended  dotnet_tools
 go              go                                  attended    go_binaries
 rustup          rustup                              attended    rustup update
 cargo           cargo-install-update                unattended  cargo install-update -a
