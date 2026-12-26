@@ -95,6 +95,12 @@ mkdir -p $h/go/bin; link $h/go/bin/tool; link $h/go/bin/local
 check "go: downloaded binaries" 0 "go install ex.com/tool@latest" -- upgrade run go
 without "go replaced a local build" "ex.com/local@latest"
 
+stub $bin/dotnet 'case "$*" in "tool list"*) printf "Package Id Version Commands\n---\nsometool 1.0 st\n" ;; esac'
+check "dotnet: each tool by name" 0 "dotnet tool update --global sometool" -- upgrade run dotnet
+
+stub $bin/tldr '[ "$(pwd -P)" = "$(cd "$HOME" && pwd -P)" ]'
+check "steps run from the home folder" 0 "done" -- upgrade run tldr
+
 mkdir -p $h/.asdf/shims; mv $bin/poetry $h/.asdf/shims/
 check "a copy asdf owns is not self-updated" 1 "not installed: poetry" -- upgrade run poetry
 

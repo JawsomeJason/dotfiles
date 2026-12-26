@@ -81,6 +81,14 @@ ollama_models() {
   return $rc
 }
 
+# `dotnet tool update --all` needs a newer SDK than .NET 8.
+dotnet_tools() {
+  local names name rc=0
+  names=$(dotnet tool list --global | awk 'NR > 2 { print $1 }') || return
+  for name in ${(f)names}; do dotnet tool update --global $name || rc=1; done
+  return $rc
+}
+
 helm_plugins() {
   local names rc=0
   if helm repo list >/dev/null 2>&1; then helm repo update || rc=1; fi
@@ -178,6 +186,8 @@ for id in $names $skip; do
 done
 
 set_environment
+# The folder it was started in can be deleted during a long run.
+cd ~ || exit
 
 if [[ $verb == list ]]; then
   for step in $steps; do
