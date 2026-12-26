@@ -4,6 +4,7 @@
 # Claude output lands in ~/.claude (Orca profiles symlink their skills folder to it).
 # git reads the token through gh's credential helper, which prefers GH_TOKEN over the active login.
 set -e
+[ -d "$HOME/.aiglobal" ] || { echo "rulesync-sync: skipped, no ~/.aiglobal"; exit 0; }
 cd "$HOME/.aiglobal"
 unset CLAUDE_CONFIG_DIR
 private_sources_gh_user=${RULESYNC_GH_USER:-JawsomeJason}
@@ -12,5 +13,7 @@ token=$(gh auth token --user "$private_sources_gh_user" 2>/dev/null) || {
   exit 1
 }
 GH_TOKEN=$token GITHUB_TOKEN=$token rulesync install --update
+picks=$HOME/code/agents/dotrulesync/skill-picks/apply.mjs
+trap 'rc=$?; [ ! -f "$picks" ] || node "$picks" || rc=1; exit $rc' EXIT
 rulesync generate
 GH_TOKEN=$token rulesync-restore-binaries

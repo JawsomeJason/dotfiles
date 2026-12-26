@@ -91,6 +91,7 @@ Every machine:
 - `~/.config/zsh/lcars-prompt.zsh`, plus the Ghostty LCARS theme and the Ghostty config that turns
   it on.
 - `~/.local/bin/dotfiles`, a link to `cli/dotfiles` in this repo.
+- `~/.local/bin/upgrade` and its step table, `~/.config/dotfiles/upgrade-steps`. See [Upgrades](#upgrades).
 - `~/.config/dotfiles/env`, the machine's answers for layers and plugins to read.
 - `~/.ssh/config.d/dotfiles` with the `personal` host, plus one `Include` line at the top of
   `~/.ssh/config`. Skipped when the personal host is blank.
@@ -112,7 +113,8 @@ Personal machines only: the Go, Cargo, rustup and bun paths, the openclaw comple
 `~/.zshenv`, which loads the shell setup into non-interactive SSH commands.
 
 Machine-local and never in git: `~/.config/zsh/local.zsh`, which `~/.zshrc` loads. It holds every
-token and anything else only one machine needs, and has mode 600.
+token and anything else only one machine needs, and has mode 600. Aliases, functions and installer
+blocks that must win over the rest of `~/.zshrc` go in `~/.zshrc.local`, which it loads near the end.
 
 ## Packages
 
@@ -121,6 +123,29 @@ Each layer keeps a `Brewfile` at its repo root: this repo's lists what every Mac
 `dotfiles apply` runs `brew bundle install --no-upgrade` for it. Nothing is ever upgraded or
 removed automatically; `dotfiles remove` is the only way a package leaves. `dotfiles setup`
 installs anything a Brewfile lists that is still missing.
+
+## Upgrades
+
+`upgrade` updates what is already installed: package managers, their packages, command-line tools,
+editor and shell plugins, AI tools and agent skills. It skips every step whose tool this Mac lacks,
+and a failing step does not stop the rest. It sets its own PATH, so it finds the same tools from a
+terminal, over SSH and under launchd.
+
+```sh
+upgrade list               # steps this Mac can run, and whether each is safe unattended
+upgrade run                # run them all
+upgrade run npm brew       # run only these
+upgrade run --unattended   # run only the safe ones, and name the ones left out
+```
+
+An unattended step cannot prompt, restart an app or service, change a language runtime, or download
+many gigabytes. Homebrew is never unattended. macOS updates are only listed.
+
+To add a step to every Mac, edit `home/private_dot_config/dotfiles/upgrade-steps`; its header
+explains the format. To add one to a single Mac, put the line in
+`~/.config/dotfiles/upgrade-steps.local` there. No repo manages that file.
+
+A scheduler such as launchd must call `~/.local/bin/upgrade` by its full path.
 
 ## Secrets
 

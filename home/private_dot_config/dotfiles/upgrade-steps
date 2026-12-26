@@ -1,19 +1,86 @@
-# Steps for `upgrade` (zsh), `dotfiles doctor` and `clean`. One per line: id, the tool that must be
-# installed, then the command (split on spaces, no quoting). {greedy} becomes --greedy under
-# `upgrade run --greedy`, else nothing. Order is run order.
-brew      brew      brew upgrade {greedy}
-mas       mas       mas upgrade
-uv-tools  uv        uv tool upgrade --all
-pipx      pipx      pipx upgrade-all
-npm       npm       npm update -g
-pnpm      pnpm      pnpm update -g
-bun       bun       bun update -g
-skills    npx       npx -y skills update -g -y
-rulesync  rulesync  rulesync-sync
-gh-ext    gh        gh extension upgrade --all
-mise      mise      mise upgrade
-asdf      asdf      asdf plugin update --all
-rustup    rustup    rustup update
-cargo     cargo     cargo install-update -a
-composer  composer  composer global update
-tldr      tldr      tldr --update
+# Steps for `upgrade` and `dotfiles doctor`. One per line: id, tool, attended or unattended, command. Order is run order.
+#   tool     a step is skipped when this Mac lacks its tool, which is one of:
+#              name       a command on the PATH that upgrade sets
+#              name@self  the same, but only a copy that no package manager owns, so nothing is updated twice
+#              ~/path     a file or folder that must exist (globs work)
+#   mark     unattended means it is safe with nobody watching: it cannot prompt, restart an app or service, change a
+#            language runtime, or download many gigabytes. `upgrade run --unattended` runs only those.
+#   command  split on spaces, no quoting, or a function in the upgrade script. {greedy} becomes --greedy under
+#            `upgrade run --greedy`, else nothing.
+# Steps for one machine go in upgrade-steps.local beside this file, in the same format. They run last.
+
+macos           softwareupdate                      unattended  softwareupdate --list
+xcode-clt       /Library/Developer/CommandLineTools attended    xcode_clt
+mas             mas                                 attended    mas upgrade
+
+brew            brew                                attended    brew upgrade {greedy}
+macports        port                                attended    macports
+nix             nix-env                             attended    nix_packages
+conda           conda                               attended    conda update --name base --all --yes
+pixi-self       pixi@self                           unattended  pixi self-update
+pixi            pixi                                attended    pixi global update
+uv-self         uv@self                             unattended  uv self update
+uv-tools        uv                                  unattended  uv tool upgrade --all
+pipx            pipx                                unattended  pipx upgrade-all
+poetry          poetry@self                         unattended  poetry self update
+npm             npm                                 attended    npm_globals
+pnpm            pnpm                                unattended  pnpm update -g
+bun-self        bun@self                            attended    bun upgrade
+bun             bun                                 unattended  bun update -g
+deno            deno@self                           attended    deno upgrade
+gem             gem@self                            attended    gem update
+composer-self   composer@self                       unattended  composer self-update
+composer        composer                            unattended  composer global update
+dotnet          dotnet                              unattended  dotnet tool update --global --all
+go              go                                  attended    go_binaries
+rustup          rustup                              attended    rustup update
+cargo           cargo-install-update                unattended  cargo install-update -a
+juliaup         juliaup                             attended    juliaup update
+ghcup           ghcup@self                          attended    ghcup upgrade
+flutter         flutter@self                        attended    flutter upgrade
+sdkman          ~/.sdkman/bin/sdkman-init.sh        attended    sdkman
+mise-self       mise@self                           unattended  mise self-update --yes
+mise            mise                                attended    mise upgrade
+asdf            asdf                                unattended  asdf plugin update --all
+texlive         tlmgr                               attended    sudo tlmgr update --self --all
+
+gh-ext          gh                                  unattended  gh extension upgrade --all
+chezmoi         chezmoi@self                        unattended  chezmoi upgrade
+yt-dlp          yt-dlp@self                         unattended  yt-dlp --update
+tldr            tldr                                unattended  tldr --update
+
+gcloud          gcloud                              attended    gcloud components update --quiet
+helm            helm                                unattended  helm_plugins
+krew            kubectl-krew                        unattended  kubectl-krew upgrade
+fly             flyctl@self                         unattended  flyctl version upgrade
+railway         railway@self                        unattended  railway upgrade --yes
+heroku          heroku@self                         unattended  heroku update
+
+vscode          code                                unattended  code --update-extensions
+cursor          cursor                              unattended  cursor --update-extensions
+neovim-lazy     ~/.local/share/nvim/lazy/lazy.nvim  attended    lazy_nvim
+vim-plug        ~/.vim/autoload/plug.vim            attended    vim +PlugUpgrade +PlugUpdate +qall
+oh-my-zsh       ~/.oh-my-zsh/tools/upgrade.sh       unattended  zsh ~/.oh-my-zsh/tools/upgrade.sh
+oh-my-posh      oh-my-posh@self                     unattended  oh-my-posh upgrade
+zinit           ~/.local/share/zinit/zinit.git      attended    zinit_plugins
+antidote        ~/.zsh_plugins.txt                  attended    antidote_plugins
+sheldon         sheldon                             unattended  sheldon lock --update
+fisher          ~/.config/fish/functions/fisher.fish attended   fisher_plugins
+tmux            ~/.tmux/plugins/tpm                 unattended  ~/.tmux/plugins/tpm/bin/update_plugins all
+
+claude          claude@self                         unattended  claude update
+marketplaces    claude                              unattended  claude plugin marketplace update
+plugins         claude                              unattended  claude_plugins
+codex           codex@self                          unattended  codex update
+cursor-agent    cursor-agent@self                   unattended  cursor-agent update
+copilot         copilot@self                        unattended  copilot update
+gemini          gemini                              attended    gemini extensions update --all
+opencode        opencode@self                       attended    opencode upgrade
+goose           goose@self                          unattended  goose update
+hermes          hermes@self                         attended    hermes update
+ollama          ollama                              attended    ollama_models
+
+skills          npx                                 unattended  npx -y skills update -g -y
+rulesync        rulesync                            unattended  rulesync-sync
+skill-picks     node                                unattended  skill_picks
+dotclaude       claude                              unattended  dotclaude_sync
