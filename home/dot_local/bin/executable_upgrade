@@ -1,0 +1,214 @@
+#!/bin/zsh -f
+# Not covered on purpose: node versions from nvm, fnm or Volta (moving versions strands the npm -g packages; run
+# `nvm install --lts` yourself) and pip packages (upgrading one can break another that needs the old version).
+setopt extendedglob pipefail
+
+brew=${HOMEBREW_PREFIX:-/opt/homebrew}
+table=${DOTFILES_UPGRADE_STEPS:-$HOME/.config/dotfiles/upgrade-steps}
+u_main=$'usage: upgrade <list|run> [options]\n  list [--missing]    installed steps and their commands; --missing: steps whose tool is not installed\n  run [step...]       upgrade every installed step, or only the named ones\n    --unattended      only the steps marked unattended; names the ones it leaves out\n    --greedy          also upgrade self-updating casks (brew)\n    --skip <step>     leave a step out (repeatable)\n  -h, --help          this text; every verb takes -h too'
+u_list=$'usage: upgrade list [--missing]\n  Print each installed step: id, the command it runs, then unattended (safe with nobody watching) or attended.\n  --missing   print the steps whose tool is not installed instead: id, then the tool'
+u_run=$'usage: upgrade run [--unattended] [--greedy] [--skip <step>]... [step...]\n  Run every installed step, or only the named ones. A failing step does not stop the rest.\n  A named step whose tool is missing is reported and counts as a failure.\n  --unattended   run only the steps marked unattended, and name the ones left out\n  --greedy       add --greedy to the brew step (self-updating casks)\n  --skip <step>  leave a step out (repeatable)'
+
+# The inherited PATH differs between a terminal, ssh and launchd.
+set_environment() {
+  local nvm v
+  export NVM_DIR=$HOME/.nvm PNPM_HOME=$HOME/Library/pnpm
+  unset CLAUDE_CONFIG_DIR
+  for nvm in $NVM_DIR/nvm.sh $brew/opt/nvm/nvm.sh; do
+    [[ -s $nvm ]] || continue
+    # An alias such as lts/* can name a version that is not installed (N/A); the newest installed one stands in.
+    v=$(emulate -R zsh; source $nvm --no-use; v=$(nvm version default); [[ $v == v* ]] || v=$(nvm version node); print -r -- $v)
+    break
+  done
+  path=($NVM_DIR/versions/node/$^v/bin(N) $PNPM_HOME/bin $PNPM_HOME ~/.local/bin ~/.cargo/bin ~/.bun/bin
+        ~/{.deno,.opencode,.pixi,.juliaup,.ghcup,.fly,.krew,.dotnet/tools,flutter,google-cloud-sdk,go}/{bin,}(N/)
+        ~/{miniconda3,anaconda3,miniforge3}/condabin(N) ~/.rbenv/shims(N) ~/.asdf/shims(N)
+        ~/.local/share/mise/shims(N) ~/.volta/bin(N) ~/{.local/share,Library/Application\ Support}/fnm/aliases/default/bin(N)
+        $brew/opt/rustup/bin $brew/bin $brew/sbin /opt/local/bin(N) ~/.nix-profile/bin(N)
+        /nix/var/nix/profiles/default/bin(N) /Library/TeX/texbin(N)
+        /usr/local/bin /usr/bin /bin /usr/sbin /sbin)
+}
+
+installed() {
+  local cmd=${1%@self} real
+  [[ $1 == */* ]] && { local -a found=(${~1}(N)); (( $#found )); return }
+  real=${commands[$cmd]:A}
+  [[ -n $real ]] || return 1
+  [[ $1 == *@self ]] || return 0
+  grep -qs "\"$cmd\"" ~/.cargo/.crates2.json && return 1
+  [[ $commands[$cmd] != */(.asdf|mise)/shims/* && $real != (${brew:A}|/opt/local|/nix|/usr/bin|${PNPM_HOME:A})/* &&
+     $real != */(node_modules|pipx|uv/tools|mise/installs)/* && $real != */volta-shim ]]
+}
+
+# A bare `npm update -g` also moves npm itself to its next major version.
+npm_globals() {
+  local names
+  names=$(npm ls -g --depth=0 --json | jq -r '.dependencies // error("npm listed no global packages") | keys[] | select(. != "npm")') || return
+  [[ -z $names ]] || npm update -g ${(f)names}
+}
+
+# Only a downloaded module carries an h1: checksum, so a binary built from a local folder is left alone.
+go_binaries() {
+  local bin=$(go env GOBIN) file pkg rc=0
+  for file in ${bin:-$(go env GOPATH)/bin}/*(N*); do
+    pkg=$(go version -m $file 2>/dev/null | awk '$1 == "path" { p = $2 } $1 == "mod" && $4 ~ /^h1:/ { print p }')
+    [[ -z $pkg ]] || go install $pkg@latest || rc=1
+  done
+  return $rc
+}
+
+nix_packages() {
+  if [[ -e ~/.nix-profile/manifest.json ]]; then
+    nix --extra-experimental-features 'nix-command flakes' profile upgrade --all
+  else nix-channel --update && nix-env --upgrade; fi
+}
+
+macports() { sudo port selfupdate && sudo port -N upgrade outdated }
+
+xcode_clt() {
+  local labels label rc=0
+  labels=$(softwareupdate --list 2>&1 | sed -n 's/^\* Label: \(Command Line Tools.*\)/\1/p') || return
+  for label in ${(f)labels}; do
+    sudo softwareupdate --install $label || rc=1
+  done
+  return $rc
+}
+
+ollama_models() {
+  local names name rc=0
+  names=$(ollama list | awk 'NR > 1 { print $1 }') || return
+  for name in ${(f)names}; do ollama pull $name || rc=1; done
+  return $rc
+}
+
+helm_plugins() {
+  local names rc=0
+  if helm repo list >/dev/null 2>&1; then helm repo update || rc=1; fi
+  names=$(helm plugin list | awk 'NR > 1 { print $1 }') || return
+  [[ -z $names ]] || helm plugin update ${(f)names} || rc=1
+  return $rc
+}
+
+lazy_nvim() { nvim --headless '+Lazy! sync' +qa }
+fisher_plugins() { fish -c 'fisher update' }
+zinit_plugins() { zsh -fc 'source ~/.local/share/zinit/zinit.git/zinit.zsh && zinit self-update --no-pager && zinit update --all' }
+antidote_plugins() {
+  if [[ -r ~/.antidote/antidote.zsh ]]; then zsh -fc 'source ~/.antidote/antidote.zsh && antidote update'
+  else zsh -fc 'source $1 && antidote update --bundles' zsh $brew/opt/antidote/share/antidote/antidote.zsh; fi
+}
+sdkman() { bash -c 'source ~/.sdkman/bin/sdkman-init.sh && sdk selfupdate && sdk upgrade' }
+
+# Without --scope, Claude updates only the most specific scope that has the plugin.
+claude_plugins() {
+  local installed=$HOME/.claude/plugins/installed_plugins.json scope names p rc=0
+  [[ -r $installed ]] || { print "skipped: no plugins installed"; return 0 }
+  cd ~ || return
+  for scope in user project; do
+    names=$(jq -r --arg s $scope --arg h $HOME '.plugins | to_entries[]
+      | select(any(.value[]; .scope == $s and ($s == "user" or .projectPath == $h)))
+      | .key | select(test("@(builtin|synced)$") | not)' $installed) || return
+    for p in ${(f)names}; do
+      claude plugin update $p --scope $scope || { print -ru2 "plugin $p ($scope scope) failed"; rc=1 }
+    done
+  done
+  return $rc
+}
+
+checkout() {
+  local d
+  for d in ~/code/agents/$1 ~/code/$1; do [[ -e $d/.git ]] && { print -r -- $d; return 0 }; done
+  print -u2 "skipped: no $1 checkout"; return 1
+}
+as_owner() { GH_TOKEN=$(gh auth token --user ${RULESYNC_GH_USER:-JawsomeJason} 2>/dev/null) "$@" }
+
+skill_picks() {
+  local repo tmp
+  repo=$(checkout dotrulesync) || return 0
+  as_owner git -C $repo fetch --quiet origin main || return
+  tmp=$(mktemp -d) || return
+  {
+    git -C $repo archive origin/main skill-picks | tar -x -C $tmp &&
+      node $tmp/skill-picks/apply.mjs && node $tmp/skill-picks/check.mjs
+  } always { rm -rf -- $tmp }
+}
+
+dotclaude_sync() {
+  local repo
+  repo=$(checkout dotclaude) || return 0
+  if [[ -n $(git -C $repo status --porcelain) || $(git -C $repo branch --show-current) != main ]]; then
+    print "skipped: $repo is not clean on main"; return 0
+  fi
+  as_owner git -C $repo pull --ff-only --quiet && cd $repo && ./sync.sh personal
+}
+
+verb=${1:-}; (( $# )) && shift
+case $verb in
+  ''|-h|--help) print -r -- $u_main; exit 0 ;;
+  list|run) ;;
+  *) print -ru2 "upgrade: unknown verb $verb"; print -ru2 -r -- $u_main; exit 2 ;;
+esac
+
+names=() skip=() missing= unattended= greedy=
+while (( $# )); do
+  case $verb:$1 in
+    list:(-h|--help)) print -r -- $u_list; exit 0 ;;
+    list:--missing) missing=1 ;;
+    list:*) print -ru2 "upgrade list: unknown option $1"; print -ru2 -r -- $u_list; exit 2 ;;
+    run:(-h|--help)) print -r -- $u_run; exit 0 ;;
+    run:--unattended) unattended=1 ;;
+    run:--greedy) greedy=--greedy ;;
+    run:--skip) (( $# > 1 )) || { print -ru2 "upgrade run: --skip needs a step"; print -ru2 -r -- $u_run; exit 2 }; skip+=($2); shift ;;
+    run:-*) print -ru2 "upgrade run: unknown option $1"; print -ru2 -r -- $u_run; exit 2 ;;
+    run:*) names+=($1) ;;
+  esac; shift
+done
+
+[[ -r $table ]] || { print -ru2 "upgrade: no step table at $table"; exit 1 }
+steps=(${(f)"$(<$table)"})
+[[ -r $table.local ]] && steps+=(${(f)"$(<$table.local)"})
+steps=(${steps:#[[:space:]]#(\#*|)})
+known=()
+for step in $steps; do
+  read -r id tool mark cmd <<< $step
+  [[ $mark == (un|)attended && -n $cmd ]] || { print -ru2 "upgrade: bad step line (want: id tool attended|unattended command): $step"; exit 1 }
+  known+=($id)
+done
+for id in $names $skip; do
+  (( ${known[(Ie)$id]} )) || { print -ru2 "upgrade run: no step named $id (see upgrade list)"; exit 2 }
+done
+
+set_environment
+
+if [[ $verb == list ]]; then
+  for step in $steps; do
+    read -r id tool mark cmd <<< $step
+    if installed $tool; then [[ -n $missing ]] || print -r -- "$id	${${cmd//\{greedy\}/}%% #}	$mark"
+    elif [[ -n $missing ]]; then print -r -- "$id	$tool"; fi
+  done
+  exit 0
+fi
+
+if [[ -n $unattended || ! -t 0 ]]; then
+  exec </dev/null
+  export GIT_TERMINAL_PROMPT=0 GH_PROMPT_DISABLED=1 SSH_ASKPASS=/usr/bin/false SSH_ASKPASS_REQUIRE=force
+fi
+
+failed=() skipped=() absent=() left=()
+for step in $steps; do
+  read -r id tool mark cmd <<< $step
+  (( ${#names} && ! ${names[(Ie)$id]} )) && continue
+  (( ${skip[(Ie)$id]} )) && continue
+  if ! installed $tool; then
+    (( ${#names} )) && absent+=($id) || skipped+=($id); continue
+  fi
+  [[ -n $unattended && $mark != unattended ]] && { left+=($id); continue }
+  print -P "%F{cyan}==> $id%f"
+  cmd=${cmd//\{greedy\}/$greedy}
+  ( ${~=cmd} ) || failed+=($id)
+done
+(( ${#skipped} )) && print -P "%F{yellow}skipped: ${#skipped} steps whose tool is not installed (upgrade list --missing)%f"
+(( ${#left} )) && print -P "%F{yellow}left out (attended only): ${left[*]}%f"
+(( ${#absent} )) && print -P "%F{red}not installed: ${absent[*]}%f"
+(( ${#failed} )) && print -P "%F{red}failed: ${failed[*]}%f"
+(( ${#failed} + ${#absent} )) && exit 1
+print -P "%F{green}done%f"

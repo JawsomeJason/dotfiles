@@ -72,15 +72,9 @@ cmd_doctor() {
   fi
 
   echo "upgrade steps"
-  steps=${DOTFILES_UPGRADE_STEPS:-$HOME/.config/dotfiles/upgrade-steps}
-  if [ -r "$steps" ]; then
-    absent=0
-    while read -r id tool _; do
-      case $id in ''|'#'*) continue ;; esac
-      command -v "$tool" >/dev/null 2>&1 || { info "upgrade skips $id: $tool is not installed"; absent=1; }
-    done < "$steps"
-    [ $absent = 0 ] && ok "every upgrade step has its tool"
-  else info "${steps/#$HOME/~} is missing (dotfiles apply writes it)"; fi
+  if covered=$("$HOME/.local/bin/upgrade" list) && absent=$("$HOME/.local/bin/upgrade" list --missing); then
+    ok "upgrade has $(echo "$covered" | grep -c .) steps for this Mac ($(echo "$absent" | grep -c .) more need tools it does not have)"
+  else bad "~/.local/bin/upgrade cannot list its steps: see its error above (dotfiles apply installs it when it is missing)"; fi
 
   echo
   if [ $problems -eq 0 ]; then echo "All good."; else echo "$problems thing(s) to fix."; return 1; fi

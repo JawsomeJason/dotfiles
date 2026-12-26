@@ -128,6 +128,12 @@ Status legend: `[x]` done, `[ ]` to do, `[~]` waiting on Jason.
 - [x] `dotfiles edit [layer]`, and `dotfiles hosts` joining a local `devices` map with
       `tailscale status --json`.
 
+## 2.4: upgrades
+
+- [x] `upgrade` is a script in `~/.local/bin` instead of a `.zshrc` function, so SSH and launchd can
+      run it. Its table covers the common macOS updaters and marks the steps that are safe unattended.
+- [ ] Apply it on both machines, and move the personal machine's hand edits to `~/.zshrc.local`.
+
 ## Later
 
 Dropped (Jason, 2026-10-18): device descriptions in the tailnet policy file (`dotfiles hosts`
