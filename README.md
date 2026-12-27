@@ -109,7 +109,7 @@ machine's SSH server has to accept the variable once:
 echo 'AcceptEnv DOTFILES_KEYCHAIN_PASSWORD' | sudo tee /etc/ssh/sshd_config.d/200-dotfiles.conf
 ```
 
-Personal machines only: the Go, Cargo, rustup and bun paths, the openclaw completion, and
+Personal machines only: the Go, Cargo, rustup and bun paths, and
 `~/.zshenv`, which loads the shell setup into non-interactive SSH commands.
 
 Machine-local and never in git: `~/.config/zsh/local.zsh`, which `~/.zshrc` loads. It holds every

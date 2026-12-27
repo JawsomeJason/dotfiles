@@ -117,10 +117,6 @@ function clean {
 function ccr { CC_PROFILE=work cc "$@" }
 function ccz { CC_PROFILE=z cc "$@" }   # GLM via z.ai: no Remote Control, no usage in the band
 {{- end }}
-{{- if not .work }}
-
-[[ -r ~/.openclaw/completions/openclaw.zsh ]] && source ~/.openclaw/completions/openclaw.zsh
-{{- end }}
 {{- if and .personalHost .tailnetDomain (ne (lower .chezmoi.hostname) .personalHost) }}
 
 # personal: shell on the personal machine, or run a command there with its aliases/PATH loaded.

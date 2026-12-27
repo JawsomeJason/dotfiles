@@ -32,5 +32,3 @@ brew "tesseract"
 brew "weasyprint"
 # Port of OpenAI's Whisper model in C/C++
 brew "whisper.cpp"
-# Personal AI assistant
-cask "openclaw"
