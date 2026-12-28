@@ -16,4 +16,3 @@ GH_TOKEN=$token GITHUB_TOKEN=$token rulesync install --update
 picks=$HOME/code/agents/dotrulesync/skill-picks/apply.mjs
 trap 'rc=$?; [ ! -f "$picks" ] || node "$picks" || rc=1; exit $rc' EXIT
 rulesync generate
-GH_TOKEN=$token rulesync-restore-binaries

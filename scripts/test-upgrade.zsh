@@ -28,8 +28,7 @@ stub $bin/gh 'echo token'
 stub $h/.local/bin/codex
 mkdir -p $h/.tmux/plugins/tpm/bin; stub $h/.tmux/plugins/tpm/bin/update_plugins
 stub $h/.local/bin/claude 'case $* in *broken@m*) exit 1 ;; esac'
-stub $h/.local/bin/rulesync-restore-binaries '[ ! -e $HOME/restore-fails ]'
-stub $node/rulesync; stub $node/npx
+stub $node/rulesync '[ "$1" != generate ] || [ ! -e $HOME/generate-fails ]'; stub $node/npx
 # npm like the real one: an update that names no package moves npm itself.
 stub $node/npm "case \"\$*\" in
   ls*) echo '{\"dependencies\":{\"npm\":{},\"foo\":{},\"@a/b\":{}}}' ;;
@@ -136,7 +135,7 @@ check "dotclaude, dirty checkout" 0 "is not clean on main" -- upgrade run dotcla
 without "a dirty dotclaude synced" "synced personal"
 
 check "rulesync-sync applies the picks" 0 "node $h/code/agents/dotrulesync/skill-picks/apply.mjs" -- upgrade run rulesync
-: > $h/restore-fails
+: > $h/generate-fails
 check "picks applied after a failure"   1 "node $h/code/agents/dotrulesync/skill-picks/apply.mjs" -- upgrade run rulesync
 mv $h/.aiglobal $h/no-aiglobal
 check "rulesync-sync, no ~/.aiglobal"   0 "skipped, no ~/.aiglobal" -- upgrade run rulesync
