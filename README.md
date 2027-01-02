@@ -157,7 +157,7 @@ To move a token from `local.zsh` into 1Password, store it there and render it fr
 
 ```sh
 # home/private_dot_config/zsh/private_secrets.zsh.tmpl
-export FIGMA_ACCESS_TOKEN={{ onepasswordRead "op://Private/Figma/token" | quote }}
+export FIGMA_ACCESS_TOKEN={{ onepasswordRead "op://Command Codes/Figma/token" | quote }}
 ```
 
 Then source `~/.config/zsh/secrets.zsh` from `local.zsh` and delete the old line.
